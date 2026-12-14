@@ -72,6 +72,10 @@ ha_dr = types.ModuleType("homeassistant.helpers.device_registry")
 ha_dr.DeviceInfo = dict
 ha_ep = types.ModuleType("homeassistant.helpers.entity_platform")
 ha_ep.AddEntitiesCallback = object
+ha_sel = types.ModuleType("homeassistant.helpers.selector")
+ha_sel.TextSelectorType = types.SimpleNamespace(PASSWORD="password")
+ha_sel.TextSelectorConfig = lambda **kw: kw
+ha_sel.TextSelector = lambda cfg=None: cfg
 ha_uc = types.ModuleType("homeassistant.helpers.update_coordinator")
 ha_uc.DataUpdateCoordinator = type(
     "DataUpdateCoordinator",
@@ -128,6 +132,7 @@ for name, mod in [
     ("homeassistant.helpers", ha_helpers),
     ("homeassistant.helpers.aiohttp_client", ha_aio),
     ("homeassistant.helpers.device_registry", ha_dr),
+    ("homeassistant.helpers.selector", ha_sel),
     ("homeassistant.helpers.entity_platform", ha_ep),
     ("homeassistant.helpers.update_coordinator", ha_uc),
     ("homeassistant.components", ha_comp),

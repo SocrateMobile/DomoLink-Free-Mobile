@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Free Mobile Login",
+        "description": "Enter your Free Mobile Subscriber Area credentials (8-digit ID and password).",
+        "data": {
+          "username": "Free Mobile ID",
+          "password": "Password"
+        }
+      },
+      "otp": {
+        "title": "Free Mobile 2FA Verification",
+        "description": "Enter the verification code received ({type_2fa}) or check the box to receive it by email.",
+        "data": {
+          "otp_code": "OTP Code",
+          "switch_email_otp": "Send code by email"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Free Mobile Re-authentication",
+        "description": "The Free Mobile session for {username} has expired. Please re-enter your password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid ID or password.",
+      "invalid_otp": "Invalid or expired OTP code.",
+      "cannot_connect": "Unable to reach mobile.free.fr.",
+      "server_error": "Free Mobile server error (HTTP 5xx). Try again or use the SMS code.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Free Mobile account is already configured.",
+      "reauth_successful": "Re-authentication successful."
+    }
+  }
+}
