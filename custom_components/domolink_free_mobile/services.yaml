@@ -1,0 +1,20 @@
+get_puk:
+  name: Get SIM PUK code
+  description: >-
+    Admin-only action that fetches the SIM PUK code on demand from Free Mobile
+    and returns it in the action response without storing it in entity states,
+    the recorder, or persistent notifications.
+  fields:
+    device_id:
+      name: Device
+      description: Optional Free Mobile line device (required only when multiple lines are configured).
+      required: false
+      selector:
+        device:
+          integration: domolink_free_mobile
+    login:
+      name: Subscriber login
+      description: Optional 8-digit Free Mobile subscriber login (alternative to device_id).
+      required: false
+      selector:
+        text:

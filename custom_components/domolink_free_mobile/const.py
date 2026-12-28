@@ -4,6 +4,16 @@ from datetime import timedelta
 
 DOMAIN = "domolink_free_mobile"
 MANUFACTURER = "Free Mobile"
+SERVICE_GET_PUK = "get_puk"
+
+
+def format_line_device_name(msisdn: str | None, login: str) -> str:
+    """Format a privacy-safe device name using only the last 2 digits of the phone number."""
+    digits = "".join(ch for ch in str(msisdn or "") if ch.isdigit())
+    if len(digits) >= 2:
+        return f"Free Mobile ••{digits[-2:]}"
+    fallback = str(login or "")[-2:]
+    return f"Free Mobile {fallback}".strip()
 
 BASE_URL = "https://mobile.free.fr/"
 DEFAULT_SCAN_INTERVAL = timedelta(minutes=15)

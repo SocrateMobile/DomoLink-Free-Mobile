@@ -11,7 +11,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONTROLLABLE_OPTION_IDS, DOMAIN, MANUFACTURER, OPTION_LABELS
+from .const import CONTROLLABLE_OPTION_IDS, DOMAIN, MANUFACTURER, OPTION_LABELS, format_line_device_name
 from .coordinator import FreeMobileDataUpdateCoordinator
 
 
@@ -53,7 +53,7 @@ class FreeMobileOptionSwitch(
         self._attr_name = opt.get("name") or OPTION_LABELS.get(option_id, option_id)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, login)},
-            name=f"Free Mobile {line.msisdn}",
+            name=format_line_device_name(line.msisdn, login),
             manufacturer=MANUFACTURER,
         )
 

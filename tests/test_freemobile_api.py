@@ -23,6 +23,9 @@ ha_const.UnitOfTime = types.SimpleNamespace(MINUTES="min")
 
 ha_core = types.ModuleType("homeassistant.core")
 ha_core.HomeAssistant = object
+ha_core.ServiceCall = object
+ha_core.ServiceResponse = dict
+ha_core.SupportsResponse = types.SimpleNamespace(ONLY="only", OPTIONAL="optional", NONE="none")
 
 ha_ce = types.ModuleType("homeassistant.config_entries")
 ha_ce.SOURCE_REAUTH = "reauth"
@@ -70,6 +73,11 @@ ha_aio = types.ModuleType("homeassistant.helpers.aiohttp_client")
 ha_aio.async_get_clientsession = lambda hass: None
 ha_dr = types.ModuleType("homeassistant.helpers.device_registry")
 ha_dr.DeviceInfo = dict
+ha_dr.async_get = lambda hass: types.SimpleNamespace(async_get=lambda dev_id: None)
+ha_helpers.device_registry = ha_dr
+ha_srv = types.ModuleType("homeassistant.helpers.service")
+ha_srv.async_register_admin_service = lambda *a, **kw: None
+ha_helpers.service = ha_srv
 ha_ep = types.ModuleType("homeassistant.helpers.entity_platform")
 ha_ep.AddEntitiesCallback = object
 ha_sel = types.ModuleType("homeassistant.helpers.selector")
@@ -132,6 +140,7 @@ for name, mod in [
     ("homeassistant.helpers", ha_helpers),
     ("homeassistant.helpers.aiohttp_client", ha_aio),
     ("homeassistant.helpers.device_registry", ha_dr),
+    ("homeassistant.helpers.service", ha_srv),
     ("homeassistant.helpers.selector", ha_sel),
     ("homeassistant.helpers.entity_platform", ha_ep),
     ("homeassistant.helpers.update_coordinator", ha_uc),
@@ -393,8 +402,9 @@ def test_new_apk_endpoints_and_helpers():
     assert _communications_count(line) == 5
 
 
-def test_coordinator_does_not_poll_puk_until_button_pressed():
-    from custom_components.domolink_free_mobile.button import FreeMobileRequestPukButton
+def test_coordinator_does_not_poll_puk_until_admin_action_called():
+    from custom_components.domolink_free_mobile import _async_handle_get_puk
+    from custom_components.domolink_free_mobile.const import DOMAIN
     from custom_components.domolink_free_mobile.coordinator import FreeMobileDataUpdateCoordinator
     from custom_components.domolink_free_mobile.sensor import SENSOR_DESCRIPTIONS
 
@@ -429,26 +439,23 @@ def test_coordinator_does_not_poll_puk_until_button_pressed():
     assert data["12345678"].puk is None
 
     coordinator.data = data
-    btn = FreeMobileRequestPukButton(coordinator, "12345678")
-    btn.hass = object()
-
     session._responses.append(FakeResponse(200, {"puk": "87654321"}))
-    asyncio.run(btn.async_press())
+    hass = types.SimpleNamespace(data={DOMAIN: {"entry_1": coordinator}})
+    call = types.SimpleNamespace(hass=hass, data={})
+    resp = asyncio.run(_async_handle_get_puk(call))
 
     puk_calls = [(m, u, kw) for m, u, kw in session.calls if "/puk" in u]
     assert len(puk_calls) == 1
     assert puk_calls[0][2]["params"] == {"offerId": 42}
-    assert coordinator.data["12345678"].puk == "87654321"
-
-    puk_desc = next(d for d in SENSOR_DESCRIPTIONS if d.key == "puk_code")
-    assert puk_desc.value_fn(coordinator.data["12345678"]) == "87654321"
-    ha_pn.async_create.assert_called_once()
-    assert "87654321" in ha_pn.async_create.call_args.kwargs["message"]
+    assert resp["puk"] == "87654321"
+    assert coordinator.data["12345678"].puk is None
+    assert all(d.key != "puk_code" for d in SENSOR_DESCRIPTIONS)
+    ha_pn.async_create.assert_not_called()
 
     session._responses.extend(_line_responses())
     data2 = asyncio.run(coordinator._async_update_data())
     assert len([(m, u, kw) for m, u, kw in session.calls if "/puk" in u]) == 1
-    assert data2["12345678"].puk == "87654321"
+    assert data2["12345678"].puk is None
 
 
 def test_403_triggers_single_refresh_and_retries():
@@ -499,3 +506,51 @@ def test_expired_jwt_proactively_refreshes_before_request():
     assert session.calls[0][0] == "POST"
     assert "refreshToken" in session.calls[0][1]
     assert session.calls[1][2]["headers"]["Authorization"] == "Bearer acc-fresh"
+
+
+def test_puk_admin_action_and_privacy_masking():
+    """Verify PUK is exposed only via admin action, no puk_code sensor, no full msisdn in attrs/device names."""
+    from custom_components.domolink_free_mobile import _async_handle_get_puk
+    from custom_components.domolink_free_mobile.const import DOMAIN, format_line_device_name
+    from custom_components.domolink_free_mobile.coordinator import FreeMobileDataUpdateCoordinator
+    from custom_components.domolink_free_mobile.sensor import SENSOR_DESCRIPTIONS
+
+    # 1. No puk_code sensor and no msisdn attribute in offer_name
+    keys = [d.key for d in SENSOR_DESCRIPTIONS]
+    assert "puk_code" not in keys
+    offer_desc = next(d for d in SENSOR_DESCRIPTIONS if d.key == "offer_name")
+    line = FreeMobileLineData(
+        login="12345678",
+        msisdn="0612345678",
+        offer_id=999,
+        plan_type="19.99",
+        state="active",
+        has_freebox_advantage=True,
+        is_master=True,
+        offer={"name": "Forfait Free 5G"},
+    )
+    attrs = offer_desc.extra_attrs_fn(line)
+    assert "msisdn" not in attrs
+
+    # 2. Privacy-safe device name (last 2 digits only)
+    dev_name = format_line_device_name("0612345678", "12345678")
+    assert "0612345678" not in dev_name
+    assert dev_name.endswith("78")
+
+    # 3. Admin-only get_puk action returns PUK in response without storing it on line
+    fake_client = MagicMock()
+
+    async def _fake_get_puk(offer_id):
+        assert offer_id == 999
+        return "87654321"
+
+    fake_client.async_get_puk = _fake_get_puk
+    coord = FreeMobileDataUpdateCoordinator(hass=MagicMock(), client=fake_client, main_login="12345678", entry=MagicMock())
+    coord.data = {"12345678": line}
+    hass = types.SimpleNamespace(data={DOMAIN: {"entry_1": coord}})
+    call = types.SimpleNamespace(hass=hass, data={})
+
+    resp = asyncio.run(_async_handle_get_puk(call))
+    assert resp["puk"] == "87654321"
+    assert "0612345678" not in resp["line"]
+    assert line.puk is None

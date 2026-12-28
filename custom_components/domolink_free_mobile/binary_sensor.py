@@ -17,7 +17,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN, MANUFACTURER, format_line_device_name
 from .coordinator import FreeMobileDataUpdateCoordinator, FreeMobileLineData
 
 
@@ -164,7 +164,7 @@ class FreeMobileBinarySensorEntity(
         line = coordinator.data[login]
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, login)},
-            name=f"Free Mobile {line.msisdn}",
+            name=format_line_device_name(line.msisdn, login),
             manufacturer=MANUFACTURER,
         )
 

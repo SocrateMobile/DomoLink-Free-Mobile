@@ -70,23 +70,18 @@ class FreeMobileDataUpdateCoordinator(DataUpdateCoordinator[dict[str, FreeMobile
         self.client = client
         self.main_login = main_login
         self.entry = entry
-        self._cached_puk: dict[str, str] = {}
 
     async def async_request_puk(self, login: str) -> str:
-        """Explicitly fetch PUK code for a line on user demand (triggers Free Mobile email)."""
+        """Explicitly fetch PUK code for a line on admin demand (triggers Free Mobile email)."""
         if not self.data or login not in self.data:
-            raise FreeMobileApiError(f"Ligne Free Mobile introuvable : {login}")
+            raise FreeMobileApiError("Ligne Free Mobile introuvable.")
         line = self.data[login]
         if line.offer_id is None:
-            raise FreeMobileApiError(f"Aucun offerId disponible pour la ligne {line.msisdn}")
+            raise FreeMobileApiError("Aucun offerId disponible pour cette ligne.")
         puk = await self.client.async_get_puk(line.offer_id)
         if not puk:
-            raise FreeMobileApiError(f"Code PUK non retourné pour la ligne {line.msisdn}")
-        puk_str = str(puk)
-        self._cached_puk[login] = puk_str
-        line.puk = puk_str
-        self.async_update_listeners()
-        return puk_str
+            raise FreeMobileApiError("Code PUK non retourné par Free Mobile.")
+        return str(puk)
 
     async def _safe_fetch(self, coro: Any, default: Any) -> Any:
         try:
@@ -158,7 +153,7 @@ class FreeMobileDataUpdateCoordinator(DataUpdateCoordinator[dict[str, FreeMobile
             invoices=invoices if isinstance(invoices, dict) else {},
             unpaids=unpaids if isinstance(unpaids, dict) else {},
             sims=sims if isinstance(sims, list) else [],
-            puk=self._cached_puk.get(login),
+            puk=None,
             services=services if isinstance(services, list) else [],
             insurances=insurances if isinstance(insurances, list) else [],
             plan_info=plan_info if isinstance(plan_info, dict) else {},

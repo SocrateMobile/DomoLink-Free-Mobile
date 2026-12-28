@@ -19,7 +19,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN, MANUFACTURER, format_line_device_name
 from .coordinator import FreeMobileDataUpdateCoordinator, FreeMobileLineData
 
 
@@ -380,7 +380,6 @@ SENSOR_DESCRIPTIONS: tuple[FreeMobileSensorDescription, ...] = (
         icon="mdi:sim",
         value_fn=lambda l: l.offer.get("name") or l.plan_type,
         extra_attrs_fn=lambda l: {
-            "msisdn": l.msisdn,
             "offer_id": l.offer_id,
             "plan_type": l.plan_type,
             "start_date": l.offer.get("startDate"),
@@ -451,14 +450,6 @@ SENSOR_DESCRIPTIONS: tuple[FreeMobileSensorDescription, ...] = (
         },
     ),
     FreeMobileSensorDescription(
-        key="puk_code",
-        name="Code PUK",
-        icon="mdi:lock-reset",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=False,
-        value_fn=lambda l: str(l.puk) if l.puk else None,
-    ),
-    FreeMobileSensorDescription(
         key="banners_count",
         name="Alertes compte",
         icon="mdi:bell-badge-outline",
@@ -514,7 +505,7 @@ class FreeMobileSensorEntity(CoordinatorEntity[FreeMobileDataUpdateCoordinator],
         line = coordinator.data[login]
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, login)},
-            name=f"Free Mobile {line.msisdn}",
+            name=format_line_device_name(line.msisdn, login),
             manufacturer=MANUFACTURER,
             model=line.offer.get("name") or line.plan_type or "Forfait Free Mobile",
         )
